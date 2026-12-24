@@ -1,26 +1,15 @@
+// Calls the server route /api/optimize; the Gemini key never reaches the browser.
 async function optimizeResume(baseResume, jobDescription) {
-    const prompt = `
-        You are an ATS Expert. Rewrite the following resume specifically for this job description.
-        Job Description: ${jobDescription}
-        Base Resume: ${baseResume}
-        
-        Requirements:
-        1. Match keywords from the job description.
-        2. Keep it professional and high-impact.
-        3. Output only the final resume content in plain text.
-    `;
-
     try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${GEMINI_API_KEY}`, {
+        const token = await auth.currentUser.getIdToken();
+        const response = await fetch('/api/optimize', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }]
-            })
-        }); // 
-
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ baseResume, jobDescription })
+        });
         const data = await response.json();
-        return data.candidates[0].content.parts[0].text;
+        if (!response.ok || !data.text) throw new Error(data.error || 'AI request failed');
+        return data.text;
     } catch (error) {
         console.error("AI Error:", error);
         return baseResume; // Fallback
