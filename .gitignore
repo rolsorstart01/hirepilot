@@ -1,0 +1,14 @@
+# Environment files and keys (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+
+# Dependencies / build output
+node_modules/
+.vercel/
+
+# OS files
+.DS_Store
+Thumbs.db

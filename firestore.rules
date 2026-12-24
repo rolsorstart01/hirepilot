@@ -1,0 +1,48 @@
+rules_version = '2';
+// Firestore rules for the Firebase project "vantixpro", which is shared by HirePilot and Vantix.
+// Keep this file identical in both repos: deploying from one repo replaces the rules for both apps.
+// Deploy with: firebase deploy --only firestore:rules
+// Credits, status, payment fields and role are written only by the server (service account) or an admin.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
+    }
+
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.credits == 0
+        && request.resource.data.status == 'inactive'
+        && !request.resource.data.keys().hasAny(['role', 'lastPaymentId', 'lastPaymentAt']);
+      allow update: if signedIn() && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['role', 'status', 'lastPaymentId', 'lastPaymentAt', 'credits'])
+        || (signedIn() && request.auth.uid == uid
+            // allow the app to spend credits (decrease only)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits'])
+            && request.resource.data.credits < resource.data.credits
+            && request.resource.data.credits >= 0);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /applications/{appId} {
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
