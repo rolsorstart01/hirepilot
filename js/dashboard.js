@@ -1,3 +1,7 @@
+function hpEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 auth.onAuthStateChanged(async (user) => {
     if (!user) {
         window.location.href = 'login.html';
@@ -19,11 +23,11 @@ auth.onAuthStateChanged(async (user) => {
         const app = doc.data();
         list.innerHTML += `
             <tr>
-                <td>${app.jobTitle}</td>
-                <td>${app.company}</td>
-                <td><span class="badge">${app.status}</span></td>
+                <td>${hpEscape(app.jobTitle)}</td>
+                <td>${hpEscape(app.company)}</td>
+                <td><span class="badge">${hpEscape(app.status)}</span></td>
                 <td>${app.timestamp?.toDate().toLocaleDateString() || 'Today'}</td>
-                <td><button onclick="downloadResume('${doc.id}')">View AI Resume</button></td>
+                <td><button onclick="downloadResume('${hpEscape(doc.id)}')">View AI Resume</button></td>
             </tr>
         `;
     });
